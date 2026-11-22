@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local learning backups and deploy artifacts
+backups/
+*.zip
+.openai/.local/

@@ -39,3 +39,19 @@ dd { margin: 2px 0 0; }
 .error { color: #9d252a; font-weight: 600; }
 .delete-confirm { background: #fff1f0; padding: 14px; border-radius: 8px; margin-top: 14px; }
 @media (max-width: 760px) { .workspace { grid-template-columns: 1fr; } .app-shell { padding: 24px 16px 40px; } .panel { padding: 20px; } }
+
+.brand-logo { flex-shrink: 0; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+button:disabled, input:disabled, select:disabled { opacity: .55; cursor: not-allowed; }
+.device-block { border-top: 1px solid #d5e1dc; margin-top: 24px; padding-top: 20px; }
+.optional { font-size: 14px; font-weight: 400; color: #4e655e; }
+.record-photo, video { display: block; max-width: 100%; width: 100%; max-height: 360px; object-fit: contain; background: #e4eeeb; border-radius: 12px; margin: 12px 0; }
+.coordinates { font-size: 14px; overflow-wrap: anywhere; padding: 10px; background: #edf4f0; border-radius: 8px; }
+.app-status { margin: 20px 0; }
+.status-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.status-row .badge { margin: 0; }
+summary { cursor: pointer; font-weight: 600; padding: 12px 0; }
+details p { font-size: 14px; max-width: 800px; margin-bottom: 10px; }
+.notice, .error-box { padding: 14px; border: 1px solid #b6cfc1; border-radius: 10px; }
+footer { margin-top: 30px; color: #4e655e; font-size: 14px; }
+input[type=file] { font-size: 14px; }
