@@ -12,4 +12,5 @@ export default defineConfig([
     languageOptions: { globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },
   },
   { files: ['vite.config.js', 'tests/**/*.js'], languageOptions: { globals: globals.node } },
+  { files: ['service-worker/**/*.js'], languageOptions: { globals: globals.serviceworker } },
 ])

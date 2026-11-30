@@ -4,36 +4,45 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve, relative } from 'node:path'
 import { createHash } from 'node:crypto'
 
-// Generate a service worker from the exact production assets: no development files.
-function offlineWorker() {
-  let output
+// List every file inside a folder, including sub-folders.
+function listFiles(folder) {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((item) => {
+    const path = resolve(folder, item.name)
+    return item.isDirectory() ? listFiles(path) : [path]
+  })
+}
+
+// Small Vite plugin: after `npm run build`, create dist/sw.js from service-worker/sw-template.js.
+// - The asset list is taken from the real build output, so every needed file is cached.
+// - The cache name contains a hash of the files, so each new build gets a new cache version.
+function offlineServiceWorker() {
+  let root
+  let outDir
+
   return {
-    name: 'campus-offline-worker', apply: 'build',
-    configResolved(config) { output = resolve(config.root, config.build.outDir) },
+    name: 'campus-offline-service-worker',
+    apply: 'build', // not used by the dev server
+    configResolved(config) {
+      root = config.root
+      outDir = resolve(config.root, config.build.outDir)
+    },
     closeBundle() {
-      function filesAt(folder) { return readdirSync(folder, { withFileTypes: true }).flatMap((item) => item.isDirectory() ? filesAt(resolve(folder, item.name)) : [resolve(folder, item.name)]) }
-      const files = filesAt(output).filter((file) => !file.endsWith('sw.js'))
-      const hash = createHash('sha256'); files.forEach((file) => hash.update(readFileSync(file)))
-      const version = `campus-shell-${hash.digest('hex').slice(0, 12)}`
-      const urls = files.map((file) => '/' + relative(output, file).replaceAll('\\', '/'))
-      writeFileSync(resolve(output, 'sw.js'), `
-const CACHE = ${JSON.stringify(version)};
-const ASSETS = ${JSON.stringify(urls)};
-self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS))); });
-self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('campus-shell-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())); });
-self.addEventListener('message', event => { if (event.data?.type === 'SKIP_WAITING') self.skipWaiting(); });
-self.addEventListener('fetch', event => {
-  const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (event.request.mode === 'navigate') {
-    // Use one coherent cached app version; updates activate only after user confirmation.
-    event.respondWith(caches.open(CACHE).then(cache => cache.match('/index.html')).then(response => response || fetch(event.request)));
-  } else if (ASSETS.includes(url.pathname)) {
-    event.respondWith(caches.open(CACHE).then(cache => cache.match(url.pathname)).then(response => response || fetch(event.request)));
-  }
-});
-`)
+      const files = listFiles(outDir).filter((file) => !file.endsWith('sw.js'))
+      const urls = files.map((file) => '/' + relative(outDir, file).replaceAll('\\', '/'))
+
+      const hash = createHash('sha256')
+      files.forEach((file) => hash.update(readFileSync(file)))
+      const cacheName = `campus-shell-${hash.digest('hex').slice(0, 12)}`
+
+      const template = readFileSync(resolve(root, 'service-worker/sw-template.js'), 'utf8')
+      const worker = template
+        .replace("'__CACHE_NAME__'", JSON.stringify(cacheName))
+        .replace("['__ASSETS__']", JSON.stringify(urls))
+      writeFileSync(resolve(outDir, 'sw.js'), worker)
     },
   }
 }
-export default defineConfig({ plugins: [react(), offlineWorker()] })
+
+export default defineConfig({
+  plugins: [react(), offlineServiceWorker()],
+})

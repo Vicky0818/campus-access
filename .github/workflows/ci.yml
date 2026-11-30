@@ -1,0 +1,77 @@
+# Continuous integration + post-deployment health check.
+#
+# 1. "check" runs on every push and pull request: install, format check, lint, unit tests, build.
+#    If any step fails, the commit is marked with a red cross on GitHub.
+# 2. "live-health-check" runs after a push to master: it waits for Netlify to publish the
+#    new version, then checks that the live site, manifest and service worker respond.
+#
+# Netlify runs the same lint + tests before building (see netlify.toml). If they fail,
+# Netlify does not publish, and the previous working version stays online.
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      cache-name: ${{ steps.version.outputs.cache-name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install exact dependencies from package-lock.json
+        run: npm ci
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Read the service worker cache version of this build
+        id: version
+        run: |
+          name=$(grep -o 'campus-shell-[0-9a-f]*' dist/sw.js | head -n 1)
+          echo "Built version: $name"
+          echo "cache-name=$name" >> "$GITHUB_OUTPUT"
+
+  live-health-check:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    env:
+      SITE: https://campus-access-nfb8.netlify.app
+      EXPECTED: ${{ needs.check.outputs.cache-name }}
+    steps:
+      - name: Wait for Netlify to publish this version (up to 10 minutes)
+        run: |
+          for attempt in $(seq 1 20); do
+            live=$(curl -fsS "$SITE/sw.js?check=$attempt" | grep -o 'campus-shell-[0-9a-f]*' | head -n 1 || true)
+            echo "Attempt $attempt: live version '$live', expected '$EXPECTED'"
+            if [ "$live" = "$EXPECTED" ]; then echo "Live site matches this commit."; exit 0; fi
+            sleep 30
+          done
+          echo "::warning::The live version did not match this build within 10 minutes. Check the Netlify deploy log."
+
+      - name: Check that the live app responds
+        run: |
+          curl -fsS "$SITE/" | grep -q "<title>Campus Access</title>"
+          curl -fsS "$SITE/manifest.webmanifest" | grep -q '"display": "standalone"'
+          curl -fsS -o /dev/null "$SITE/sw.js"
+          echo "Live site, manifest and service worker are reachable."

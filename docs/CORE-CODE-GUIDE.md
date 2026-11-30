@@ -1,61 +1,26 @@
-# 核心代码讲解：从状态到完整应用
+# 核心代码讲解地图（2026-11-29 重构后版本）
 
-先亲手操作，再找函数，再用自己的话复述。这里是学习参考，不是照读即可证明理解的演讲稿。
+本文件对应 11 月 29 日整理后的代码结构；旧版本讲解（基于旧的 Photo.jsx、App.jsx 单文件结构）见 Git 历史。
+逐课讲解会在学习过程中补充到这里。先操作应用，再找到对应代码，再用自己的话复述。
 
-## 1. 新增和更新：App.jsx → handleSave
+| 要讲的内容 | 打开哪个文件 | 关键函数 / 代码 |
+| --- | --- | --- |
+| 应用从哪里开始 | src/main.jsx → src/App.jsx | createRoot、App 组件 |
+| 状态提升与组件拆分 | src/App.jsx | form / editingId 状态、props 传给 RecordForm、RecordList |
+| Create / Update | src/hooks/useRecords.js | saveBarrier：buildRecord → await saveRecord → map 或在开头加入 |
+| 同一 id 才能更新 | src/lib/records.js | buildRecord：新记录 randomUUID，编辑保留 id 和 createdAt |
+| Read | src/hooks/useRecords.js | useEffect 启动时 loadRecords |
+| Delete | src/hooks/useRecords.js | removeBarrier：await deleteRecord → filter |
+| IndexedDB 本身 | src/lib/storage.js | openDatabase、runTransaction（等 oncomplete）、put / getAll / delete |
+| 相机 API | src/components/PhotoInput.jsx | openCamera（getUserMedia、权限错误）、takePhoto、toJpegBlob、stopCamera |
+| 定位 API | src/components/LocationInput.jsx | locate、LOCATION_OPTIONS、handleSuccess、handleError |
+| 离线与安装 | public/manifest.webmanifest、service-worker/sw-template.js、vite.config.js | install / activate / fetch 三个事件 |
+| 自定义 Hook | src/hooks/*.js | useRecords、useOnlineStatus、useServiceWorker、useInstallPrompt |
+| 可复用组件 | src/components/FormFields.jsx | TextField、SelectField |
+| DevOps | .github/workflows/ci.yml、netlify.toml | check 任务、live-health-check、Netlify 测试守门 |
+| 测试 | tests/records.test.js | npm test |
 
-流程：提交表单 → preventDefault 阻止默认刷新 → cleanForm 验证 → 组合记录对象 → await saveRecord 等数据库写完 → 更新 React 数组 → 成功提示。
-
-新记录使用 UUID 作 ID；编辑保留 ID 和 createdAt，只更新内容与 updatedAt。`map` 每个旧元素对应一个新元素，所以更新不会增加数量。照片与坐标也是记录对象的字段。
-
-`async/await` 不是让浏览器卡住，而是让后续步骤等待异步结果。数据库失败时 catch 显示错误，不清空输入，也不谎称保存成功。busy 禁止重复提交。
-
-## 2. 长期保存：lib/storage.js
-
-React 的 records 数组只负责当前界面，IndexedDB 保存跨刷新数据。启动 useEffect 调用 loadRecords，把数据库已有记录读回数组。
-
-`indexedDB.open` 打开数据库；第一次打开时 onupgradeneeded 建立 barriers 对象仓库；keyPath 是 id。readonly 事务读取，readwrite 事务修改。
-
-`put` 按 ID 新增或替换，`getAll` 读取，`delete` 删除。**等待 transaction.oncomplete，不只是 request.onsuccess**：一次请求成功并不一定意味着整个事务已经提交。失败或空间不足有错误提示。
-
-说明为何选 IndexedDB：既能存结构化记录，也能存照片 Blob；localStorage 只能存字符串，不适合直接存二进制照片。
-
-## 3. 拍照：components/Photo.jsx
-
-Open camera → getUserMedia({video: {facingMode: {ideal: 'environment'}}, audio: false}) → 用户授权 → MediaStream 连接 video.srcObject → 用户点击 Take photo → canvas.drawImage → canvas.toBlob → 更新表单 photo。
-
-environment 是偏好后置摄像头，不是保证；没有申请麦克风。videoWidth/Height 表示已准备好的帧尺寸。照片最长边限制为 1280，JPEG quality 0.8；减少存储体积。保存表单时 Blob 一起写入 IndexedDB。
-
-停止、取消、切换表单或卸载时调用 track.stop，释放摄像头。requestId 防止旧的权限请求或转换结果写入新表单。URL.createObjectURL 给 Blob 临时显示地址，清理时 revokeObjectURL，避免占用不释放。
-
-选择图片只是备用入口；演示 Camera API 时要真正展示实时预览和拍摄，不能把上传图片说成已经验证摄像头。
-
-## 4. 定位：components/LocationInput.jsx
-
-Get my location → getCurrentPosition → 成功回调保存 latitude/longitude/accuracy/capturedAt；失败回调区分拒绝权限、不可用、超时。enableHighAccuracy 是请求更高精度，不保证得到 GPS 或精确位置。
-
-timeout 15 秒，maximumAge 0 请求新结果。取消通过 requestId 忽略旧回调，并不声称撤销浏览器已显示的权限弹窗。坐标不能定位楼层，因此手工地点说明仍为必填。
-
-## 5. PWA 与离线是不同东西
-
-manifest.webmanifest 定义名称、图标、启动地址、scope、standalone。HTTPS 是手机使用的前提之一。
-
-生产构建中的 service worker 由 vite.config.js 自动生成，缓存这次构建的 HTML/JS/CSS/图标。缓存名带内容哈希，安装时完整缓存，激活后清理旧的本应用缓存。更新需用户点击 Reload to update，避免编辑时突然刷新。
-
-**Cache Storage 存程序文件，IndexedDB 存用户记录。** 两者一起支持离线打开和离线管理记录。首次从未在线访问过的设备无法凭空离线加载网页。开发模式不注册 worker；用生产 preview 或 HTTPS 部署测试。
-
-## 6. 搜索、导出与边界
-
-filterRecords 根据关键字和状态筛选显示，不删除数据库记录。reportText 导出文本含坐标（如果有）；照片独立导出。应用没有自动给学校发送数据，所以只说 saved/exported，不说 submitted。
-
-## 操作验收与理解问题
-
-1. 新建两条，刷新，仍存在：解释 state 和数据库的区别。
-2. 编辑一条为 Cleared：解释 ID、map、put 与创建时间保留。
-3. 删除后刷新仍没有：解释 filter 与 delete 各自负责什么。
-4. 真机拍照、保存、重开看照片：解释 video → canvas → Blob → IndexedDB。
-5. 真机定位与拒绝权限各一次：解释成功、失败和手工地点回退。
-6. 首次在线缓存后断网重开：指出 worker 管页面，数据库管数据。
-7. 安装到 iPhone 主屏幕后启动：说明 PWA 不等于原生 App。
-
-看不懂时从一个按钮追到一个函数，不要一次背整个文件。你应能回答：如果删除 saveRecord 那一行，界面与刷新后的结果会怎样？如果不停止 camera tracks，会有什么问题？如果只做 manifest 不做 worker，为什么不保证离线打开？
+两份数据不要混淆：
+- IndexedDB：用户记录（文字、照片 Blob、坐标），长期保存。
+- Cache Storage（Service Worker）：应用文件（HTML/JS/CSS/图标），让应用离线能打开。
+- React state：当前屏幕上显示的那份，刷新后从 IndexedDB 重新读取。

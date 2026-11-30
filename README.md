@@ -1,75 +1,148 @@
 # Campus Access
 
-A React PWA prototype for recording access barriers around a campus. Records are observations, not official maintenance reports. Nothing is automatically submitted to campus staff.
+A mobile-first **React Progressive Web App (PWA)** for recording access barriers around a campus, such as a blocked ramp or a damaged path. Each record can include a live photo and the device location, is stored on the device with IndexedDB, and keeps working offline.
 
-## Features
+Records are personal observations, not official maintenance reports. Nothing is sent to campus staff automatically.
 
-- Create, read, update and delete records with titles, descriptions, categories and observed status.
-- IndexedDB stores records, JPEG photo Blobs and coordinates on the device; UI reports success only after transaction completion.
-- Live camera capture via `getUserMedia`, with a file picker fallback. Captured/imported images are resized to at most 1280 px and compressed to JPEG.
-- Geolocation with permission/error handling, accuracy and capture time. Manual location descriptions remain available if GPS fails.
-- Search, status filters, text report and separate photo export.
-- Installable manifest and production service worker; cache the app shell for offline access after the first successful online visit.
-- English, mobile-first interface with visible labels, feedback and keyboard focus styling.
+- **Live app:** https://campus-access-nfb8.netlify.app/
+- **Repository:** https://github.com/Vicky0818/campus-access
+- **Module:** COMP10013 Dynamic Web Technologies, University of the West of Scotland
 
-## Run locally
+## Main features
 
-Use Node.js LTS compatible with the installed Vite version (developed with Node 26.13.1 and npm 11.20.0).
+| Feature | How it is implemented |
+| --- | --- |
+| Create, read, update, delete records | React state + IndexedDB (`src/hooks/useRecords.js`, `src/lib/storage.js`) |
+| Data persists after closing the app | IndexedDB database `campus-access`, object store `barriers`, key `id` |
+| Device API 1: camera | `navigator.mediaDevices.getUserMedia` live preview, frame captured on a canvas and stored as a JPEG Blob (`src/components/PhotoInput.jsx`) |
+| Device API 2: geolocation | `navigator.geolocation.getCurrentPosition` with accuracy, timeout and permission handling (`src/components/LocationInput.jsx`) |
+| Installable and offline | Web app manifest + a service worker generated at build time (`public/manifest.webmanifest`, `vite.config.js`, `service-worker/sw-template.js`) |
+| Search, filter, export | Keyword search, status filter, plain-text report and photo export |
+| DevOps | GitHub Actions CI, Netlify test guardrail, live health check (`.github/workflows/ci.yml`, `netlify.toml`) |
+
+## Technologies
+
+React 19, Vite 8, native IndexedDB, Service Worker + Cache Storage, plain CSS, Node test runner, ESLint, Prettier, GitHub Actions, Netlify.
+
+## Requirements
+
+- [Node.js](https://nodejs.org/) 22 or newer (includes npm)
+- Git
+- For device features: a browser on **HTTPS** or `localhost` (camera and geolocation are blocked on plain HTTP)
+
+## Install and run locally
 
 ```sh
-npm ci
-npm run dev
+git clone https://github.com/Vicky0818/campus-access.git
+cd campus-access
+npm ci          # install the exact dependency versions from package-lock.json
+npm run dev     # start the development server
 ```
 
-On Windows PowerShell you can use `npm.cmd` instead of `npm`. Open the Local URL shown in the terminal. The development server does not register the production service worker.
+Open the address shown in the terminal (normally http://localhost:5173). On Windows PowerShell, use `npm.cmd` instead of `npm` if `npm` is blocked.
 
-## Check and build
+The development server does **not** register the service worker. To test offline mode locally:
 
 ```sh
-npm test
-npm run lint
 npm run build
 npm run preview -- --host 127.0.0.1
 ```
 
-Open the preview URL (normally http://localhost:4173). Wait for "App cached for offline use". Do not confuse the dev port with the production-preview port: browser storage is separate for each origin.
+Open http://127.0.0.1:4173 and wait for **"App cached for offline use"**.
 
-## Deployment and iPhone
+## Quality checks
 
-Deploy the contents of `dist` to the root of an HTTPS static site (e.g. Netlify or Vercel). Build command: `npm run build`; output directory: `dist`. A subdirectory deployment requires changes to the manifest, asset URLs and service-worker scope; it is not configured here.
+```sh
+npm test              # unit tests (validation, create vs update, search/filter, export)
+npm run lint          # ESLint, including React Hooks rules
+npm run format:check  # Prettier formatting
+npm run build         # production build + service worker
+```
 
-On iPhone use Safari to open the HTTPS address, visit online once, then Share → Add to Home Screen. If present, enable "Open as Web App". Allow camera/location only when testing those features. An HTTP LAN address such as http://192.168.x.x:5173 is not a substitute for HTTPS for device APIs or PWA installation. Desktop localhost belongs to the desktop, not the phone.
+The same checks run automatically on GitHub for every push.
 
-## Data and limitations
+## Install on a phone
 
-IndexedDB is device/browser/origin-specific. Clearing site data, private browsing or storage eviction can remove data. Export important records. The app does not offer cloud sync, user accounts, cross-device backups, an official campus receiver or an emergency service. Text export contains attached coordinates; photo export is separate. Use one tab when editing records; cross-tab conflict resolution is not implemented. Capturing location requires a usable device location service and may fail indoors or offline. Offline camera capture depends on browser/device support.
+1. Open https://campus-access-nfb8.netlify.app/ online and wait for "App cached for offline use".
+2. **iPhone (Safari):** tap Share → **Add to Home Screen** → Add.
+   **Android (Chrome):** tap **Install app** in the page, or browser menu → Install app.
+3. Open Campus Access from the home-screen icon. It opens full screen like a normal app.
+4. After the first online visit it also opens with no network (for example in airplane mode).
 
-Database: `campus-access`, version 1, object store `barriers`, keyPath `id`. React state holds the current displayed list; IndexedDB is the persistent copy. Service-worker Cache Storage holds static application files, not report records.
+## How to use
 
-## Structure and learning
+1. **Record a barrier:** enter a title, a location description and a description (all required). Choose a category and status.
+2. **Add a photo (optional):** tap **Open camera**, allow camera access, then **Take photo**. You can also choose an existing photo.
+3. **Add your location (optional):** tap **Get my location** and allow location access. The coordinates and their accuracy appear.
+4. Tap **Save record**. The record appears in **My records**.
+5. **Find records:** use the search box or the status filter.
+6. **View details:** shows the photo, coordinates and timestamps, with **Export report** and **Export photo**.
+7. **Edit:** tap **Edit**, change fields (e.g. status to "Cleared"), then **Save changes**.
+8. **Delete:** tap **Delete**, then **Confirm deletion** (or **Keep record** to cancel).
 
-- `src/App.jsx`: orchestrates form, list, details and async CRUD.
-- `src/lib/storage.js`: IndexedDB transactions.
-- `src/lib/records.js`: validation, filtering and report export.
-- `src/components/Photo.jsx`: camera lifecycle, image compression and Blob preview.
-- `src/components/LocationInput.jsx`: coordinates, permission results and cancellation.
-- `src/components/AppStatus.jsx`: install prompt, offline readiness, updates and privacy explanation.
-- `vite.config.js`: generates a versioned service worker from built assets.
-- `docs/CORE-CODE-GUIDE.md`: Chinese explanation and presentation practice.
-- `docs/TEST-RESULTS.md`: distinguish verified results from device checks still pending.
-- `docs/SUBMISSION-PLAN.md`: remaining coursework and demonstration plan.
+## Project structure
+
+```text
+src/
+  main.jsx                 starts React
+  App.jsx                  coordinator: shared state and event handlers
+  hooks/
+    useRecords.js          CRUD: React state + IndexedDB
+    useOnlineStatus.js     online / offline status
+    useServiceWorker.js    offline cache + update notice
+    useInstallPrompt.js    "Install app" button where supported
+  components/
+    RecordForm.jsx         create / edit form
+    FormFields.jsx         reusable TextField and SelectField
+    PhotoInput.jsx         camera API + file fallback
+    PhotoPreview.jsx       shows a stored photo Blob
+    LocationInput.jsx      geolocation API
+    Coordinates.jsx        shows coordinates and accuracy
+    RecordList.jsx         search, filter and list
+    RecordCard.jsx         one record with Edit / Delete
+    RecordDetails.jsx      full details and export
+    AppStatus.jsx          network, cache, install and privacy notes
+  lib/
+    storage.js             all IndexedDB code
+    records.js             pure helpers: validation, building records, filtering, report text
+    download.js            save a Blob as a file
+service-worker/sw-template.js   service worker source (copied to dist/sw.js at build)
+vite.config.js             Vite config + plugin that generates the service worker
+tests/records.test.js      unit tests
+.github/workflows/ci.yml   GitHub Actions pipeline
+netlify.toml               Netlify build settings and test guardrail
+```
+
+## Deployment and DevOps
+
+Netlify is connected to the `master` branch. Every push triggers:
+
+1. **GitHub Actions – check:** `npm ci`, format check, lint, unit tests and production build.
+2. **Netlify build:** runs `npm run lint && npm test && npm run build`. If a check fails, Netlify does not publish and the previous working version stays online.
+3. **GitHub Actions – live health check:** waits until the live service worker version matches the version built from the commit, then checks that the page, manifest and service worker respond.
+
+## Data, privacy and limitations
+
+- Records live only in this browser on this device. Clearing site data, private browsing or storage pressure can remove them. Export important records.
+- No accounts, cloud sync or cross-device backup. Editing in two tabs at the same time is not supported.
+- GPS accuracy varies and cannot identify a floor or room, so a written location is always required.
+- The first visit must be online so the app files can be cached.
 
 ## Development provenance
 
-The initial skeleton was generated with create-vite. The student edited the starter and practised state changes. The CRUD implementation and subsequent persistence/device/PWA implementation were AI-assisted/generated with OpenAI Codex, with code explanations and testing support. The student reported that the lecturer permits AI assistance when understood; this is the student's report, not independent written verification. The formal sheet previously reviewed marked Restricted. Retain the actual assistance history, clarify permitted scope with the lecturer and complete the university declaration honestly. No claim of independent authorship or completed personal device testing is made by this repository.
+- The initial skeleton was generated with `create-vite`. The student edited the starter and practised React state.
+- The CRUD, IndexedDB, camera, geolocation and PWA implementation (Nov 2026) was AI-assisted with OpenAI Codex, including code explanations and testing support.
+- On 29 Nov 2026 the code was restructured for readability with Anthropic Claude (Claude Code): `App.jsx` split into components and custom hooks, comments added, Prettier formatting, more unit tests, and the GitHub Actions / Netlify DevOps setup. Behaviour was kept the same and re-tested.
+- The student chose the project direction, configured GitHub/Netlify, performed the iPhone checks and reviewed the code.
+- The assessment cover sheet lists Generative AI as Type 1 (Restricted). The student reports that the lecturer allows AI assistance when the code is understood; this is the student's report, not written confirmation. The university declaration must describe the actual assistance honestly.
 
 ## References
 
-- https://react.dev/learn
-- https://vite.dev/guide/
-- https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB
-- https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
-- https://developer.mozilla.org/en-US/docs/Web/API/Geolocation/getCurrentPosition
-- https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Offline_and_background_operation
-
-Keep the lockfile. Do not use `npm audit fix --force` without reviewing compatibility. Audit results describe known advisories at the time of the check, not a guarantee of safety.
+- React (n.d.) *Learn React*. https://react.dev/learn
+- React (n.d.) *Reusing logic with custom hooks*. https://react.dev/learn/reusing-logic-with-custom-hooks
+- Vite (n.d.) *Getting started*. https://vite.dev/guide/
+- MDN (n.d.) *Using IndexedDB*. https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB
+- MDN (n.d.) *MediaDevices: getUserMedia()*. https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
+- MDN (n.d.) *Geolocation: getCurrentPosition()*. https://developer.mozilla.org/en-US/docs/Web/API/Geolocation/getCurrentPosition
+- MDN (n.d.) *Offline and background operation*. https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Offline_and_background_operation
+- Netlify (n.d.) *File-based configuration*. https://docs.netlify.com/build/configure-builds/file-based-configuration/
