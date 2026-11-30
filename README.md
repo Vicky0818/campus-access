@@ -18,11 +18,12 @@ Records are personal observations, not official maintenance reports. Nothing is 
 | Device API 2: geolocation | `navigator.geolocation.getCurrentPosition` with accuracy, timeout and permission handling (`src/components/LocationInput.jsx`) |
 | Installable and offline | Web app manifest + a service worker generated at build time (`public/manifest.webmanifest`, `vite.config.js`, `service-worker/sw-template.js`) |
 | Search, filter, export | Keyword search, status filter, plain-text report and photo export |
+| Mobile-first design | Bottom navigation on phones, side-by-side layout on wide screens, campus-signage visual style, Atkinson Hyperlegible typeface (`src/App.css`, `src/index.css`) |
 | DevOps | GitHub Actions CI, Netlify test guardrail, live health check (`.github/workflows/ci.yml`, `netlify.toml`) |
 
 ## Technologies
 
-React 19, Vite 8, native IndexedDB, Service Worker + Cache Storage, plain CSS, Node test runner, ESLint, Prettier, GitHub Actions, Netlify.
+React 19, Vite 8, native IndexedDB, Atkinson Hyperlegible Next (self-hosted via Fontsource), Service Worker + Cache Storage, plain CSS, Node test runner, ESLint, Prettier, GitHub Actions, Netlify.
 
 ## Requirements
 
@@ -72,6 +73,7 @@ The same checks run automatically on GitHub for every push.
 ## How to use
 
 1. **Record a barrier:** enter a title, a location description and a description (all required). Choose a category and status.
+   On a phone, tap **New record** in the bottom bar first.
 2. **Add a photo (optional):** tap **Open camera**, allow camera access, then **Take photo**. You can also choose an existing photo.
 3. **Add your location (optional):** tap **Get my location** and allow location access. The coordinates and their accuracy appear.
 4. Tap **Save record**. The record appears in **My records**.
@@ -88,10 +90,14 @@ src/
   App.jsx                  coordinator: shared state and event handlers
   hooks/
     useRecords.js          CRUD: React state + IndexedDB
+    useMediaQuery.js       phone vs wide-screen layout
     useOnlineStatus.js     online / offline status
     useServiceWorker.js    offline cache + update notice
     useInstallPrompt.js    "Install app" button where supported
   components/
+    BottomNav.jsx          phone navigation: Records / New record
+    Icons.jsx              inline SVG pictograms (signage style)
+    StatusPlate.jsx        "Still present" / "Cleared" plate
     RecordForm.jsx         create / edit form
     FormFields.jsx         reusable TextField and SelectField
     PhotoInput.jsx         camera API + file fallback
@@ -113,6 +119,13 @@ tests/records.test.js      unit tests
 netlify.toml               Netlify build settings and test guardrail
 ```
 
+## Design decisions
+
+- **Campus signage style.** Each record shows a green category plate with a white pictogram, like a campus direction sign. Barriers that are still present use a yellow hazard plate; cleared ones use mint. Text uses sentence case, as UK public signs do.
+- **Readable for everyone.** Atkinson Hyperlegible Next was designed by the Braille Institute for low-vision readers. Text colours meet high contrast on their backgrounds, every field has a visible label, buttons are at least 46 px tall, and keyboard focus has a strong yellow outline.
+- **One task per screen on a phone.** A bottom navigation switches between "Records" and "New record", so the list is not hidden below a long form. On screens 900 px and wider, both are shown side by side (`useMediaQuery`).
+- **Respects the device.** Safe-area padding for the iPhone notch and home bar; reduced-motion settings are respected.
+
 ## Deployment and DevOps
 
 Netlify is connected to the `master` branch. Every push triggers:
@@ -132,7 +145,7 @@ Netlify is connected to the `master` branch. Every push triggers:
 
 - The initial skeleton was generated with `create-vite`. The student edited the starter and practised React state.
 - The CRUD, IndexedDB, camera, geolocation and PWA implementation (Nov 2026) was AI-assisted with OpenAI Codex, including code explanations and testing support.
-- On 29 Nov 2026 the code was restructured for readability with Anthropic Claude (Claude Code): `App.jsx` split into components and custom hooks, comments added, Prettier formatting, more unit tests, and the GitHub Actions / Netlify DevOps setup. Behaviour was kept the same and re-tested.
+- On 29 Nov 2026 the code was restructured for readability with Anthropic Claude (Claude Code): `App.jsx` split into components and custom hooks, comments added, Prettier formatting, more unit tests, and the GitHub Actions / Netlify DevOps setup. Behaviour was kept the same and re-tested. On 30 Nov 2026 the visual design and mobile navigation were redesigned with Claude, following the student's choice of a campus-signage style with bottom navigation.
 - The student chose the project direction, configured GitHub/Netlify, performed the iPhone checks and reviewed the code.
 - The assessment cover sheet lists Generative AI as Type 1 (Restricted). The student reports that the lecturer allows AI assistance when the code is understood; this is the student's report, not written confirmation. The university declaration must describe the actual assistance honestly.
 

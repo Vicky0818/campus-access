@@ -2,8 +2,9 @@ import { useState } from 'react'
 import AppStatus from './components/AppStatus'
 import RecordForm from './components/RecordForm'
 import RecordList from './components/RecordList'
-import RecordDetails from './components/RecordDetails'
+import BottomNav from './components/BottomNav'
 import { useRecords } from './hooks/useRecords'
+import { useMediaQuery } from './hooks/useMediaQuery'
 import { storageError } from './lib/storage'
 import { downloadFile } from './lib/download'
 import { emptyForm, formFromRecord, filterRecords, reportText, ValidationError } from './lib/records'
@@ -14,6 +15,10 @@ import './App.css'
 export default function App() {
   // Saved records + CRUD functions (IndexedDB is handled inside the hook).
   const { records, loaded, loadError, saveBarrier, removeBarrier } = useRecords()
+
+  // Phones show one screen at a time ('records' or 'form'); wide screens show both side by side.
+  const isWide = useMediaQuery('(min-width: 900px)')
+  const [view, setView] = useState('records')
 
   // Form state is "lifted up" to App, because both the form and the list's
   // Edit button need to change it.
@@ -30,9 +35,19 @@ export default function App() {
   const [formError, setFormError] = useState('')
   const [listError, setListError] = useState('')
 
-  // Derived values: calculated from state on every render, not stored separately.
+  // Derived value: calculated from state on every render, not stored separately.
   const visibleRecords = filterRecords(records, search, statusFilter)
-  const selectedRecord = records.find((record) => record.id === selectedId)
+
+  function showView(nextView) {
+    setView(nextView)
+    window.scrollTo({ top: 0 })
+  }
+
+  // Bottom navigation: switching screens also clears the last status message.
+  function navigate(nextView) {
+    setMessage('')
+    showView(nextView)
+  }
 
   function updateField(name, value) {
     setForm((previous) => ({ ...previous, [name]: value }))
@@ -52,12 +67,13 @@ export default function App() {
     setFormError('')
     try {
       const { record, isUpdate } = await saveBarrier(form, editingId)
-      // Show the saved record: select it and clear search/filter so it is visible.
+      // Show the saved record: open it and clear search/filter so it is visible.
       setSelectedId(record.id)
       setSearch('')
       setStatusFilter('All')
       setMessage(isUpdate ? 'Changes saved on this device.' : 'Record saved on this device.')
       resetForm()
+      showView('records')
     } catch (failure) {
       // Invalid input -> show the validation message. Anything else is a storage problem.
       // Either way the user's typed input stays in the form.
@@ -69,6 +85,7 @@ export default function App() {
 
   function handleCancel() {
     setMessage(editingId ? 'Editing cancelled. Original record unchanged.' : 'Form cleared.')
+    if (editingId) showView('records')
     resetForm()
   }
 
@@ -79,6 +96,7 @@ export default function App() {
     setFormError('')
     setFormKey((key) => key + 1)
     setMessage('Editing record. Save your changes or cancel.')
+    showView('form')
   }
 
   // DELETE
@@ -97,6 +115,10 @@ export default function App() {
     }
   }
 
+  function toggleDetails(id) {
+    setSelectedId((current) => (current === id ? null : id))
+  }
+
   function exportReport(record) {
     const file = new Blob([reportText(record)], { type: 'text/plain;charset=utf-8' })
     downloadFile(file, `campus-report-${record.id}.txt`)
@@ -107,75 +129,85 @@ export default function App() {
     downloadFile(record.photo, `campus-photo-${record.id}.jpg`)
   }
 
+  // Conditional rendering: on a phone only the active screen is rendered.
+  const showForm = isWide || view === 'form'
+  const showList = isWide || view === 'records'
+
   return (
-    <main className="app-shell">
-      <header className="app-header">
-        <img className="brand-logo" src="/campus.svg" width="58" height="58" alt="" />
-        <div>
-          <p className="eyebrow">A clearer route across campus</p>
-          <h1>Campus Access</h1>
+    <div className="app">
+      <header className="sign-header">
+        <div className="sign-inner">
+          <img className="brand-logo" src="/campus.svg" width="52" height="52" alt="" />
+          <div>
+            <h1>Campus Access</h1>
+            <p className="tagline">Record access barriers around campus</p>
+          </div>
         </div>
       </header>
-      <p className="intro">Record access barriers, attach evidence and keep track of what has changed.</p>
 
-      <AppStatus />
-      <aside className="session-note">
-        Saved on this device · Nothing is automatically sent to campus staff. Export a report when you choose to share
-        it.
-      </aside>
+      <main className="app-shell">
+        <AppStatus />
 
-      <p className="feedback" role="status">
-        {message || (!loaded && !loadError ? 'Loading saved records…' : '')}
-      </p>
-      {loadError && (
-        <div className="error-box" role="alert">
-          <p>{loadError}</p>
-          <button onClick={() => window.location.reload()}>Retry loading</button>
-        </div>
-      )}
-      {listError && (
-        <p role="alert" className="error">
-          {listError}
+        <p className="feedback" role="status">
+          {message || (!loaded && !loadError ? 'Loading saved records…' : '')}
         </p>
-      )}
-
-      <div className="workspace">
-        <RecordForm
-          key={formKey}
-          form={form}
-          editing={editingId !== null}
-          disabled={!loaded}
-          saving={working}
-          error={formError}
-          onChange={updateField}
-          onSubmit={handleSave}
-          onCancel={handleCancel}
-        />
-
-        <section className="panel" aria-labelledby="records-heading">
-          <RecordList
-            totalCount={records.length}
-            records={visibleRecords}
-            loaded={loaded}
-            search={search}
-            statusFilter={statusFilter}
-            selectedId={selectedId}
-            working={working}
-            onSearchChange={setSearch}
-            onStatusFilterChange={setStatusFilter}
-            onSelect={setSelectedId}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
-          />
-          <div id="record-details">
-            {selectedRecord && (
-              <RecordDetails record={selectedRecord} onExportReport={exportReport} onExportPhoto={exportPhoto} />
-            )}
+        {loadError && (
+          <div className="error-box" role="alert">
+            <p>{loadError}</p>
+            <button onClick={() => window.location.reload()}>Retry loading</button>
           </div>
-        </section>
-      </div>
+        )}
+        {listError && (
+          <p role="alert" className="error">
+            {listError}
+          </p>
+        )}
 
-      <footer>Campus Access · Student prototype · For emergencies, use your campus emergency procedure.</footer>
-    </main>
+        <div className="workspace">
+          {showForm && (
+            <RecordForm
+              key={formKey}
+              form={form}
+              editing={editingId !== null}
+              disabled={!loaded}
+              saving={working}
+              error={formError}
+              onChange={updateField}
+              onSubmit={handleSave}
+              onCancel={handleCancel}
+            />
+          )}
+
+          {showList && (
+            <RecordList
+              allRecords={records}
+              records={visibleRecords}
+              loaded={loaded}
+              search={search}
+              statusFilter={statusFilter}
+              selectedId={selectedId}
+              working={working}
+              onSearchChange={setSearch}
+              onStatusFilterChange={setStatusFilter}
+              onToggleDetails={toggleDetails}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onExportReport={exportReport}
+              onExportPhoto={exportPhoto}
+              onCreate={() => navigate('form')}
+            />
+          )}
+        </div>
+
+        <footer>
+          Saved only on this device. Nothing is sent to campus staff automatically. For emergencies, follow your campus
+          emergency procedure.
+        </footer>
+      </main>
+
+      {!isWide && (
+        <BottomNav view={view} recordCount={records.length} editing={editingId !== null} onChange={navigate} />
+      )}
+    </div>
   )
 }

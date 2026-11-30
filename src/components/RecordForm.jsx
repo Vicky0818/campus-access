@@ -31,7 +31,9 @@ export default function RecordForm({ form, editing, disabled, saving, error, onC
   return (
     <section className="panel form-panel" aria-labelledby="form-heading">
       <h2 id="form-heading">{editing ? 'Edit barrier' : 'Record a barrier'}</h2>
-      <p className="section-note">Describe the barrier first. Add a photo and device location when available.</p>
+      <p className="section-note">
+        Describe the barrier in words first. A photo and your location are optional extras.
+      </p>
 
       <form onSubmit={handleSubmit}>
         <fieldset disabled={disabled || saving}>

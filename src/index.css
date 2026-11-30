@@ -1,40 +1,76 @@
-* {
-  box-sizing: border-box;
-}
+/* Design tokens: one place for the colours, type and spacing used everywhere.
+   Inspired by campus wayfinding signs: strong green plates, white pictograms,
+   yellow for hazards. Sentence case, like UK public signage. */
 :root {
+  --sign-green: #12594e;
+  --sign-green-dark: #0c3b34;
+  --pine: #0c3b34; /* main text colour */
+  --muted: #47625b; /* secondary text, still 7:1 contrast on white */
+  --mist: #eef4f1; /* page background */
+  --plate: #ffffff;
+  --line: #c9dad3;
+  --signal-yellow: #f2c230; /* barrier still present */
+  --mint: #d3eadf; /* barrier cleared */
+  --alert: #b3261e;
+  --alert-tint: #fdecea;
+
+  --radius-plate: 6px; /* sign plates and buttons: crisp, almost square corners */
+  --radius-panel: 14px;
+  --nav-height: 68px;
+
   font-family:
+    'Atkinson Hyperlegible Next',
     system-ui,
     -apple-system,
     'Segoe UI',
     sans-serif;
-  color: #18312d;
-  background: #f3f7f5;
-  font-synthesis: none;
+  font-size: 17px;
   line-height: 1.5;
+  color: var(--pine);
+  background: var(--mist);
+  font-synthesis: none;
+  -webkit-text-size-adjust: 100%;
 }
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
   min-width: 320px;
 }
+
 button,
 input,
 textarea,
 select {
   font: inherit;
+  color: inherit;
 }
+
 button {
   cursor: pointer;
 }
-button:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: 3px solid #16766c;
-  outline-offset: 3px;
+
+/* Clear keyboard focus for every interactive element. */
+:focus-visible {
+  outline: 3px solid var(--signal-yellow);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--sign-green-dark);
+  border-radius: 4px;
 }
+
 h1,
 h2,
 h3,
 p {
   margin-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

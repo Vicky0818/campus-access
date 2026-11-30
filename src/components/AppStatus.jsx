@@ -11,38 +11,40 @@ export default function AppStatus() {
 
   let cacheText = 'Preparing offline access…'
   if (offlineReady) cacheText = 'App cached for offline use'
-  else if (import.meta.env.DEV) cacheText = 'Development preview · offline install uses production build'
+  else if (import.meta.env.DEV) cacheText = 'Development preview (offline needs the production build)'
 
   return (
     <section className="app-status" aria-label="App availability">
       <div className="status-row">
-        <span className="badge cleared">{online ? 'Device online' : 'Device offline'}</span>
-        <span className="field-note">{cacheText}</span>
+        <span className={online ? 'pill online' : 'pill offline'}>
+          <span className="dot" aria-hidden="true" />
+          {online ? 'Device online' : 'Device offline'}
+        </span>
+        <span className={offlineReady ? 'pill ready' : 'pill'}>{cacheText}</span>
         {canInstall && (
-          <button type="button" onClick={install}>
+          <button type="button" className="small" onClick={install}>
             Install app
           </button>
         )}
       </div>
 
       <details>
-        <summary>Install & privacy</summary>
+        <summary>Install and privacy</summary>
         <p>
-          Use your browser’s Install app / Add to Home Screen option. On iPhone, open in Safari, tap Share, then Add to
-          Home Screen. First open the deployed HTTPS app online and wait for the offline-ready message.
+          On iPhone, open this site in Safari, tap Share, then Add to Home Screen. On Android or desktop Chrome, use
+          Install app. Open the app online once and wait for “App cached for offline use”.
         </p>
         <p>
-          Records and photos stay in this browser on this device. Clearing site data removes them. Private browsing and
-          storage pressure may remove data. Export important records. Different browsers, addresses or ports have
-          separate storage.
+          Records and photos stay in this browser on this device. Clearing site data removes them, and private browsing
+          or low storage may remove them too. Export important records.
         </p>
-        <p>Nothing is automatically sent to campus staff. Export a report and photo when you choose to share them.</p>
+        <p>Nothing is sent to campus staff automatically. Export a report and photo when you choose to share them.</p>
       </details>
 
       {updateReady && (
         <div className="notice">
-          An update is ready. Save your form first.{' '}
-          <button type="button" onClick={applyUpdate}>
+          A new version is ready. Save your form first, then{' '}
+          <button type="button" className="small" onClick={applyUpdate}>
             Reload to update
           </button>
         </div>

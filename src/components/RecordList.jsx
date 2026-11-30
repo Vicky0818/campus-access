@@ -1,10 +1,11 @@
 import { TextField, SelectField } from './FormFields'
 import RecordCard from './RecordCard'
+import { AlertIcon, CheckIcon, PlusIcon } from './Icons'
 import { STATUSES } from '../lib/records'
 
-// Search box, status filter and the list of record cards.
+// Summary, search box, status filter and the list of record cards.
 export default function RecordList({
-  totalCount,
+  allRecords,
   records,
   loaded,
   search,
@@ -13,45 +14,66 @@ export default function RecordList({
   working,
   onSearchChange,
   onStatusFilterChange,
-  onSelect,
+  onToggleDetails,
   onEdit,
   onDelete,
+  onExportReport,
+  onExportPhoto,
+  onCreate,
 }) {
-  const nothingSaved = totalCount === 0
+  const nothingSaved = allRecords.length === 0
+  // Derived values: counted from the records every render, never stored separately.
+  const presentCount = allRecords.filter((record) => record.status === 'Still present').length
+  const clearedCount = allRecords.length - presentCount
 
   return (
-    <>
-      <div className="section-header">
-        <h2 id="records-heading">My records</h2>
-        <span className="count" aria-label={`${totalCount} total records`}>
-          {totalCount}
-        </span>
+    <section className="panel records-panel" aria-labelledby="records-heading">
+      <h2 id="records-heading">My records</h2>
+
+      <div className="summary" aria-label="Summary">
+        <p className="summary-plate present">
+          <AlertIcon size={20} />
+          <strong>{presentCount}</strong>
+          <span>still present</span>
+        </p>
+        <p className="summary-plate cleared">
+          <CheckIcon size={20} />
+          <strong>{clearedCount}</strong>
+          <span>cleared</span>
+        </p>
       </div>
 
-      <TextField
-        id="search"
-        type="search"
-        label="Search records"
-        value={search}
-        onChange={(event) => onSearchChange(event.target.value)}
-        placeholder="Title, place or description"
-      />
-      <SelectField
-        id="filter"
-        label="Filter by status"
-        options={['All', ...STATUSES]}
-        value={statusFilter}
-        onChange={(event) => onStatusFilterChange(event.target.value)}
-      />
+      <div className="list-tools">
+        <TextField
+          id="search"
+          type="search"
+          label="Search"
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="Title, place or description"
+        />
+        <SelectField
+          id="filter"
+          label="Status"
+          options={['All', ...STATUSES]}
+          value={statusFilter}
+          onChange={(event) => onStatusFilterChange(event.target.value)}
+        />
+      </div>
 
       {loaded && records.length === 0 && (
         <div className="empty-state">
           <h3>{nothingSaved ? 'No barriers recorded yet' : 'No matching records'}</h3>
           <p>
             {nothingSaved
-              ? 'Start with the form to save your first observation.'
-              : 'Try a different search or status filter.'}
+              ? 'Spotted a blocked ramp or a broken path? Record it here.'
+              : 'Try a different search or status.'}
           </p>
+          {nothingSaved && (
+            <button type="button" className="primary" onClick={onCreate}>
+              <PlusIcon size={20} /> Record a barrier
+            </button>
+          )}
         </div>
       )}
 
@@ -63,12 +85,14 @@ export default function RecordList({
             record={record}
             selected={record.id === selectedId}
             working={working}
-            onSelect={onSelect}
+            onToggleDetails={onToggleDetails}
             onEdit={onEdit}
             onDelete={onDelete}
+            onExportReport={onExportReport}
+            onExportPhoto={onExportPhoto}
           />
         ))}
       </ul>
-    </>
+    </section>
   )
 }

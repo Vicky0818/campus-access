@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import PhotoPreview from './PhotoPreview'
+import { CameraIcon } from './Icons'
 
 const MAX_EDGE = 1280 // longest side of a stored photo, in pixels
 const JPEG_QUALITY = 0.8
@@ -150,7 +151,7 @@ export default function PhotoInput({ photo, onChange, onBusyChange, disabled }) 
   return (
     <div className="device-block">
       <h3>
-        Photo <span className="optional">optional</span>
+        <CameraIcon /> Photo <span className="optional">optional</span>
       </h3>
       <p className="field-note">
         Photograph the barrier, avoiding faces and personal information. Photos stay on this device.
@@ -163,12 +164,12 @@ export default function PhotoInput({ photo, onChange, onBusyChange, disabled }) 
 
       <div className="actions">
         {idle && (
-          <button type="button" disabled={disabled} onClick={openCamera}>
+          <button type="button" className="primary" disabled={disabled} onClick={openCamera}>
             Open camera
           </button>
         )}
         {mode === 'preview' && (
-          <button type="button" onClick={takePhoto}>
+          <button type="button" className="primary" onClick={takePhoto}>
             Take photo
           </button>
         )}

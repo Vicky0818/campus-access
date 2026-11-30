@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Coordinates from './Coordinates'
+import { LocateIcon } from './Icons'
 
 // Ask for ONE fresh, accurate position (no continuous tracking).
 const LOCATION_OPTIONS = {
@@ -69,7 +70,7 @@ export default function LocationInput({ value, onChange, onBusyChange, disabled 
   return (
     <div className="device-block">
       <h3>
-        Device location <span className="optional">optional</span>
+        <LocateIcon /> Device location <span className="optional">optional</span>
       </h3>
       <p className="field-note">
         Stand near the barrier before capturing. Accuracy varies; coordinates cannot identify a floor or room.
@@ -77,7 +78,7 @@ export default function LocationInput({ value, onChange, onBusyChange, disabled 
       <Coordinates value={value} />
 
       <div className="actions">
-        <button type="button" disabled={disabled || locating} onClick={locate}>
+        <button type="button" className={value ? '' : 'primary'} disabled={disabled || locating} onClick={locate}>
           {locating ? 'Locating…' : value ? 'Refresh location' : 'Get my location'}
         </button>
         {locating && (
